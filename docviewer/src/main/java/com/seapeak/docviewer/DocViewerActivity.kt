@@ -1,32 +1,49 @@
 package com.seapeak.docviewer
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.util.Log
+import android.provider.MediaStore
 import android.view.Menu
 import android.view.MenuItem
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.forEach
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.AppBarLayout
 import com.seapeak.docviewer.config.DocConfig
 import com.seapeak.docviewer.config.DocPageConfig
 import com.seapeak.docviewer.config.DocType
-import com.seapeak.docviewer.utils.PermissionHelper
-import kotlinx.coroutines.CoroutineScope
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
+
+class DocViewerFileProvider : FileProvider()
 
 class DocViewerActivity : AppCompatActivity() {
+
+    private val saveAs = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        if (uri != null) performAction {
+            withContext(Dispatchers.IO) { copyTo(uri) }
+            getString(R.string.docviewer_saved)
+        }
+    }
 
     private lateinit var pageConfig: DocPageConfig
     private lateinit var toolbar: androidx.appcompat.widget.Toolbar
@@ -38,6 +55,7 @@ class DocViewerActivity : AppCompatActivity() {
         fun start(context: Context, pageConfig: DocPageConfig) {
             val intent = Intent(context, DocViewerActivity::class.java).apply {
                 putExtra(EXTRA_PAGE_CONFIG, pageConfig)
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
         }
@@ -49,7 +67,7 @@ class DocViewerActivity : AppCompatActivity() {
         fun startWithFile(context: Context, filePath: String, title: String? = null) {
             val docConfig = DocConfig.fromFile(filePath)
             if (docConfig == null) {
-                Toast.makeText(context, "不支持的文件格式", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.docviewer_unsupported, Toast.LENGTH_SHORT).show()
                 return
             }
 
@@ -61,21 +79,12 @@ class DocViewerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_doc_viewer)
 
-        // 适配 SDK 33/34 的 getSerializableExtra·
-        pageConfig = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getSerializableExtra(EXTRA_PAGE_CONFIG, DocPageConfig::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getSerializableExtra(EXTRA_PAGE_CONFIG) as? DocPageConfig
-        } ?: run {
-            Log.e("DocViewerActivity", "DocPageConfig not found")
-            finish()
-            return
-        }
+        pageConfig = IntentCompat.getSerializableExtra(intent, EXTRA_PAGE_CONFIG, DocPageConfig::class.java)
+            ?: return finish()
 
         initViews()
         setupToolbar()
-        loadFragment()
+        if (savedInstanceState == null) loadFragment()
     }
 
     private fun initViews() {
@@ -91,25 +100,38 @@ class DocViewerActivity : AppCompatActivity() {
         }
 
         // 状态栏与 Toolbar 颜色适配
-        window.statusBarColor = pageConfig.statusBarColor
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            ColorUtils.calculateLuminance(pageConfig.statusBarColor) > 0.5
+        val root = findViewById<android.view.View>(R.id.docviewer_root)
+        root.setBackgroundColor(pageConfig.statusBarColor)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+            insets
+        }
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 35) window.statusBarColor = android.graphics.Color.TRANSPARENT
         appBarLayout.setBackgroundColor(pageConfig.toolbarColor)
         toolbar.setTitleTextColor(pageConfig.titleTextColor)
 
-        // 使用 setTint 替代弃用的 setColorFilter
         if (pageConfig.showBackButton) {
             toolbar.navigationIcon?.setTint(pageConfig.iconTintColor)
         }
     }
 
     private fun getDefaultTitle(): String {
-        return when (pageConfig.docConfig.type) {
-            DocType.PDF -> "PDF预览"
-            DocType.WORD -> "Word预览"
-            DocType.EXCEL -> "Excel预览"
-            DocType.PPT -> "PPT预览"
-            DocType.TXT -> "文本预览"
-            DocType.MARKDOWN -> "Markdown预览"
+        val type = when (pageConfig.docConfig.type) {
+            DocType.RTF -> "RTF"
+            DocType.PDF -> "PDF"
+            DocType.WORD -> "Word"
+            DocType.EXCEL -> "Excel"
+            DocType.PPT -> "PPT"
+            DocType.TXT -> getString(R.string.docviewer_text)
+            DocType.MARKDOWN -> "Markdown"
         }
+        return getString(R.string.docviewer_preview, type)
     }
 
     private fun loadFragment() {
@@ -122,11 +144,7 @@ class DocViewerActivity : AppCompatActivity() {
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         if (pageConfig.showMoreMenu) {
             menuInflater.inflate(R.menu.doc_viewer_menu, menu)
-            menu?.let { menuItems ->
-                for (i in 0 until menuItems.size()) {
-                    menuItems.getItem(i).icon?.setTint(pageConfig.iconTintColor)
-                }
-            }
+            menu?.forEach { it.icon?.setTint(pageConfig.iconTintColor) }
             menu?.findItem(R.id.action_open_with)?.isVisible = pageConfig.enableThirdPartyOpen
             menu?.findItem(R.id.action_download)?.isVisible = pageConfig.enableDownload
         }
@@ -136,7 +154,6 @@ class DocViewerActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                // SDK 34 推荐使用 dispatcher 处理返回
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
@@ -152,94 +169,94 @@ class DocViewerActivity : AppCompatActivity() {
         }
     }
 
-    private fun openWithThirdParty() {
-        try {
-            val cleanUrl = pageConfig.docConfig.url.removePrefix("file://")
-            val file = File(cleanUrl)
-            if (!file.exists()) {
-                Toast.makeText(this, "文件不存在", Toast.LENGTH_SHORT).show()
-                return
+    private val document get() = pageConfig.docConfig
+    private val name get() = File(document.fileName).name.takeUnless {
+        it.isBlank() || it == "." || it == ".."
+    } ?: "document"
+    private val mime get() = MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(File(name).extension.lowercase()) ?: "application/octet-stream"
+
+    private fun openWithThirdParty() = performAction {
+        val uri = withContext(Dispatchers.IO) {
+            if (document.url.startsWith("content://")) {
+                document.url.toUri()
+            } else {
+                val dir = File(cacheDir, "docviewer-shared/${UUID.randomUUID()}")
+                val file = copyInto(dir)
+                FileProvider.getUriForFile(this@DocViewerActivity, "$packageName.docviewer.files", file)
             }
-
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-            val mimeType = getMimeType(file.extension) ?: "*/*"
-
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mimeType)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-
-            val chooser = Intent.createChooser(intent, "选择应用打开")
-            startActivity(chooser)
-        } catch (e: Exception) {
-            Log.e("DocViewerActivity", "Error opening", e)
-            Toast.makeText(this, "无法打开文件: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, getString(R.string.docviewer_open)))
+        null
     }
 
     private fun downloadFile() {
-        // 注意：在 SDK 33+ 中，这里需要检查的是 READ_MEDIA_... 权限，而非 READ_EXTERNAL_STORAGE
-        if (!PermissionHelper.hasStoragePermission(this)) {
-            Toast.makeText(this, "需要存储权限", Toast.LENGTH_SHORT).show()
+        if (pageConfig.downloadToPublicDir && Build.VERSION.SDK_INT < 29) {
+            saveAs.launch(name)
             return
         }
-
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val sourceFile = File(pageConfig.docConfig.url.removePrefix("file://"))
-                if (!sourceFile.exists()) {
-                    showToast("源文件不存在")
-                    return@launch
-                }
-
-                val targetDir = if (pageConfig.downloadToPublicDir) {
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                } else {
-                    getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                }
-
-                if (targetDir == null) {
-                    showToast("无法访问目录")
-                    return@launch
-                }
-
-                if (!targetDir.exists()) targetDir.mkdirs()
-
-                var targetFile = File(targetDir, sourceFile.name)
-                var counter = 1
-                while (targetFile.exists()) {
-                    targetFile = File(targetDir, "${sourceFile.nameWithoutExtension}_$counter.${sourceFile.extension}")
-                    counter++
-                }
-
-                FileInputStream(sourceFile).use { input ->
-                    FileOutputStream(targetFile).use { output ->
-                        input.copyTo(output)
+        performAction {
+            withContext(Dispatchers.IO) {
+                if (pageConfig.downloadToPublicDir && Build.VERSION.SDK_INT >= 29) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, mime)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
                     }
+                    val uri = requireNotNull(contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+                    try {
+                        copyTo(uri)
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        check(contentResolver.update(uri, values, null, null) == 1)
+                    } catch (e: Exception) {
+                        contentResolver.delete(uri, null, null)
+                        throw e
+                    }
+                    getString(R.string.docviewer_downloaded)
+                } else {
+                    val dir = requireNotNull(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS))
+                    getString(R.string.docviewer_saved_path, copyInto(dir).absolutePath)
                 }
-
-                showToast("已下载到: ${targetFile.absolutePath}")
-
-                // 刷新媒体库
-                if (pageConfig.downloadToPublicDir) {
-                    val scanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
-                    scanIntent.data = Uri.fromFile(targetFile)
-                    sendBroadcast(scanIntent)
-                }
-            } catch (e: Exception) {
-                showToast("下载失败: ${e.message}")
             }
         }
     }
 
-    private suspend fun showToast(message: String) {
-        withContext(Dispatchers.Main) {
-            Toast.makeText(this@DocViewerActivity, message, Toast.LENGTH_SHORT).show()
+    private fun copyInto(dir: File): File {
+        dir.mkdirs()
+        val source = File(name)
+        var target = File(dir, name)
+        var index = 1
+        while (!target.createNewFile()) {
+            target = File(dir, "${source.nameWithoutExtension}_${index++}.${source.extension}")
+        }
+        try {
+            document.open(this).use { input -> target.outputStream().use { input.copyTo(it) } }
+        } catch (e: Exception) {
+            target.delete()
+            throw e
+        }
+        return target
+    }
+
+    private fun copyTo(uri: Uri) {
+        document.open(this).use { input ->
+            requireNotNull(contentResolver.openOutputStream(uri)).use { input.copyTo(it) }
         }
     }
 
-    private fun getMimeType(extension: String): String? {
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase())
+    private fun performAction(action: suspend () -> String?) {
+        lifecycleScope.launch {
+            val message = try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                getString(R.string.docviewer_failed)
+            }
+            if (message != null) Toast.makeText(this@DocViewerActivity, message, Toast.LENGTH_SHORT).show()
+        }
     }
 }

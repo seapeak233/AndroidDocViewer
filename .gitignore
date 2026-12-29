@@ -34,3 +34,5 @@ google-services.json
 
 
 .java-version
+/frontend/node_modules/
+.kotlin/

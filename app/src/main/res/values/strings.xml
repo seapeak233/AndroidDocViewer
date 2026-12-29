@@ -1,3 +1,7 @@
 <resources>
-    <string name="app_name">example</string>
+    <string name="app_name">AndroidDocViewer</string>
+    <string name="use_compose">使用 Jetpack Compose 预览</string>
+    <string name="open_file">选择本地文档</string>
+    <string name="samples">内置样例 · 加密文档密码为 demo123</string>
+    <string name="unsupported">无法读取文件或格式不支持</string>
 </resources>

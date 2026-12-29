@@ -1,259 +1,184 @@
 # AndroidDocViewer
 
-English | [简体中文](README.md)
+[简体中文](README.md) · English · [JitPack](https://jitpack.io/#seapeak233/AndroidDocViewer)
 
-[![JitPack](https://jitpack.io/v/seapeak233/AndroidDocViewer.svg)](https://jitpack.io/#seapeak233/AndroidDocViewer)
+Offline document previews for Android 8.0 and later. Launch an Activity with a toolbar or embed the reader in a Fragment, Android View, or Jetpack Compose screen. **Choose one of the two 1.0.0 artifacts.**
 
-Android Local Document Preview Solution
+| PDF | Word | PowerPoint · Compose | Excel · Compose | Markdown |
+| --- | --- | --- | --- | --- |
+| ![PDF](static/pdf_shot.png) | ![Word](static/word_shot.png) | ![PPTX](static/ppt_shot.png) | ![XLS](static/excel_shot.png) | ![Markdown](static/markdown_shot.png) |
 
-## 🎉 Latest Update
+## Installation
 
-### New Activity Launch Method
-Don't want to wrap your own Activity? Now you can use `DocViewerActivity` directly:
-- Launch preview with one line of code
-- Automatic file type detection
-- Built-in title bar, back button, and more menu
-- Support for third-party app opening and local download
-- Customizable title bar color and feature toggles
-
-## Project Background
-
-Since Tencent X5's TBSReader became a paid service, finding a viable native offline document preview solution has become a challenge. After research, it was found that various native solutions have different limitations.
-
-In contrast, the JavaScript ecosystem has more mature solutions for document preview, and WebView naturally supports interactive behaviors like zooming, which can significantly reduce the development workload of native gesture handling.
-
-**Core Idea**: Package mature JavaScript document preview solutions as HTML + CSS + JS, store them in the Android assets directory, and implement document preview by loading local resources through WebView.
-
-## Features
-
-### 🆕 New Activity Direct Launch
-- No need to manually create Fragment and Activity containers
-- Automatically select previewer based on file extension
-- Support for title bar color, function buttons, and other configurations
-- Built-in third-party app opening and document download functions
-
-### Supported Document Formats
-- **PDF** - Based on PDF.js, supports zoom and pagination
-- **Word** (.docx) - Based on docxjs, maintains original format
-- **PowerPoint** (.pptx) - Based on pptx-preview, supports animation effects
-- **Excel** (.xlsx) - Based on SheetJS, supports multiple worksheets
-- **TXT/Small Text** - Supports previewing txt, json, xml, csv, log, config files, and common code files
-- **Markdown** - Based on markdown-it, supports syntax highlighting
-
-### Integration Methods
-- ✅ **Activity Direct Launch** (Recommended, focus of this update)
-- ✅ **Fragment Container**
-- ⏳ View Component (Planned)
-
-## Quick Start
-
-### Add Dependency
-
-```gradle
-implementation 'com.github.seapeak233:AndroidDocViewer:<Tag>'
-```
-
-### 🚀 Minimal Usage (Recommended)
-
-Launch document preview with just one line of code:
+Add JitPack to your project's `settings.gradle.kts`. The coordinates below correspond to the `1.0.0` tag. Before the tag is published, use a [local build](#local-build).
 
 ```kotlin
-// Automatically detect file type and launch preview
-DocViewerActivity.startWithFile(context, "/path/to/document.pdf", "My PDF Document")
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+    }
+}
 ```
 
-### Basic Usage
+Choose one dependency in the app's `build.gradle.kts`.
 
-#### Method 1: Activity Direct Launch 🆕
+**Activity, Fragment, or View** projects can use the core artifact without adding Compose dependencies.
 
 ```kotlin
-// 1. Quick launch (Recommended)
-DocViewerActivity.startWithFile(context, "/storage/emulated/0/Download/report.xlsx", "Monthly Report")
-
-// 2. Launch with DocConfig
-val docConfig = DocConfig("file:///android_asset/sample.docx", DocType.WORD)
-DocViewerActivity.start(context, docConfig, "Word Document")
-
-// 3. Create config from file path
-val docConfig = DocConfig.fromFile("/path/to/presentation.pptx")
-DocViewerActivity.start(context, docConfig!!, "Presentation")
+implementation("com.github.seapeak233.AndroidDocViewer:docviewer:1.0.0")
 ```
 
-#### Method 2: Fragment Embedding
+**Jetpack Compose** projects can use this artifact alone. It includes the core library transitively and exposes all three Android entry points.
 
 ```kotlin
-val config = DocConfig("file:///android_asset/sample.xlsx", DocType.EXCEL)
-val fragment = DocViewerFragment.newInstance(config)
+implementation("com.github.seapeak233.AndroidDocViewer:docviewer-compose:1.0.0")
+```
+
+The minimum SDK is 26. Keep Android System WebView up to date. The sample uses compileSdk 36, Java 17, and Kotlin 2.2.10. For Compose, enable the Compose compiler plugin and `buildFeatures.compose` in your app.
+
+## Quick start
+
+Copy [sample.pdf](app/src/main/assets/sample.pdf) into your app's `src/main/assets/` or use your own document.
+
+```kotlin
+import com.seapeak.docviewer.DocViewerActivity
+import com.seapeak.docviewer.config.DocConfig
+import com.seapeak.docviewer.config.DocType
+
+val config = DocConfig.fromAssets("sample.pdf", DocType.PDF)
+DocViewerActivity.start(context, config, "Report")
+```
+
+For a file your app can read, pass its absolute path.
+
+```kotlin
+DocViewerActivity.startWithFile(context, file.absolutePath, "Monthly report")
+```
+
+### Jetpack Compose
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.seapeak.docviewer.compose.DocViewer
+import com.seapeak.docviewer.config.DocConfig
+
+@Composable
+fun Preview(config: DocConfig) {
+    DocViewer(config = config, modifier = Modifier.fillMaxSize())
+}
+```
+
+Give the reader bounded width and height. Recomposition with an equal configuration preserves the reading position. Changing the configuration loads the new document. Leaving composition releases the WebView. The host supplies the screen title and navigation. See [ComposePreviewActivity](app/src/main/java/com/seapeak/example/ComposePreviewActivity.kt).
+
+### Fragment and View
+
+```kotlin
+import com.seapeak.docviewer.DocViewerFragment
 
 supportFragmentManager.beginTransaction()
-    .replace(R.id.container, fragment)
+    .replace(R.id.container, DocViewerFragment.newInstance(config))
     .commit()
 ```
 
-## 🎨 Customization
-
-### Custom Theme Styling
+You can also declare `com.seapeak.docviewer.DocViewerView` in XML or create an instance directly.
 
 ```kotlin
-val docConfig = DocConfig.fromFile("/path/to/document.pdf")!!
+import com.seapeak.docviewer.DocViewerView
 
-val pageConfig = DocPageConfig(
-    docConfig = docConfig,
-    title = "Enterprise Document Preview",
-    statusBarColor = Color.parseColor("#FF2196F3"),    // Status bar color
-    toolbarColor = Color.parseColor("#FF2196F3"),      // Toolbar color
-    titleTextColor = Color.WHITE,                      // Title text color
-    iconTintColor = Color.WHITE,                       // Icon tint color
-    showBackButton = true,                             // Show back button
-    showMoreMenu = true,                               // Show more menu
-    enableThirdPartyOpen = true,                       // Enable third-party app opening
-    enableDownload = true,                             // Enable download function
-    downloadToPublicDir = true                         // Download to public Download folder
+val viewer = DocViewerView(context)
+container.addView(viewer)
+viewer.load(config)
+```
+
+Call `viewer.release()` when permanently removing a standalone View. The Fragment and Compose wrappers handle this automatically.
+
+### System document picker
+
+Some `content://` URIs end in a numeric ID. Use the display name to select the renderer and read the URI directly. The following example belongs in an Activity.
+
+```kotlin
+private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri == null) return@registerForActivityResult
+    lifecycleScope.launch {
+        val config = withContext(Dispatchers.IO) {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) DocConfig.fromUri(uri, it.getString(0)) else null }
+        } ?: return@launch
+        DocViewerActivity.start(this@MainActivity, config, config.fileName)
+    }
+}
+
+// Inside the button click listener
+// picker.launch(arrayOf("*/*"))
+```
+
+See [MainActivity](app/src/main/java/com/seapeak/example/MainActivity.kt) for error handling and switching between the two entry points. Persist the URI grant in your app if you need access after a restart. If the extension is unknown, the detection helpers return `null`. To specify the format explicitly, use `DocConfig(uri.toString(), DocType.WORD, "report.doc")`.
+
+### Activity toolbar
+
+```kotlin
+import com.seapeak.docviewer.config.DocPageConfig
+
+val page = DocPageConfig.createLightTheme(config, "Internal documents").copy(
+    showMoreMenu = false,
+    enableThirdPartyOpen = false,
+    enableDownload = false
 )
-
-DocViewerActivity.start(context, pageConfig)
+DocViewerActivity.start(context, page)
 ```
 
-### Quick Configuration
+[DocPageConfig](docviewer/src/main/java/com/seapeak/docviewer/config/DocPageConfig.kt) provides `createDefault`, `createSimple`, `createLightTheme`, and `createDarkTheme`. Configure status bar, toolbar, text and icon colors, the back button, and menu actions. Themes apply to the native screen. Hiding menu actions leaves text selection and copying available.
 
-```kotlin
-val docConfig = DocConfig.fromFile("/path/to/document.pdf")!!
+By default users can open the document in another app or save a copy. Sharing a file or asset creates a read-only share in the app cache. Public downloads use the Downloads collection on Android 10+ and a system save dialog on Android 8–9. Set `downloadToPublicDir = false` to save to the app-specific downloads directory.
 
-// Dark theme
-val darkConfig = DocPageConfig.createDarkTheme(docConfig, "Document Preview")
-DocViewerActivity.start(context, darkConfig)
+## Formats and limitations
 
-// Light theme
-val lightConfig = DocPageConfig.createLightTheme(docConfig, "Document Preview")
-DocViewerActivity.start(context, lightConfig)
+| Format | Extensions | Reader features |
+| --- | --- | --- |
+| PDF | pdf | Continuous scrolling, page navigation, zoom, selectable text layer |
+| Word | doc, docx | Fit to width, tables, pictures, segmented rendering for long documents |
+| PowerPoint | ppt, pptx | Slide navigation and zoom |
+| Excel | xls, xlsx | Sheet switching, sticky headers, merged cells, pinch to resize text |
+| Rich text | rtf | Text styling, images, adjustable font size |
+| Markdown | md, markdown, mdown, mkd, mkdn, mdx | Tables, code blocks, quotes, adjustable font size |
+| Text and code | txt, log, csv, json, xml, html, kt, py and more | UTF-8, BOM-marked UTF-16, GBK fallback. Code displays as plain text |
 
-// Simple mode (no more menu)
-val simpleConfig = DocPageConfig.createSimple(docConfig, "Read-only Document")
-DocViewerActivity.start(context, simpleConfig)
+- PDF, DOCX, XLSX, and PPTX can prompt for an opening password locally. The four [protected samples](app/src/main/assets) use `demo123`. Support depends on the encryption format.
+- The reader renders nearby pages, rows, or text blocks on demand. Binary documents still load in full. Very large files, complex tables, and image-heavy documents may use substantial memory. Word page numbers may identify sections. Long Markdown structures may split across blocks.
+- Previews are read-only. OCR, editing, formula recalculation, and slide animations are unavailable. Layout and fonts can differ from desktop applications. See [DocType](docviewer/src/main/java/com/seapeak/docviewer/config/DocConfig.kt) for the full list of extensions.
+
+## Migrating from 0.3.x
+
+1. Replace the old single JitPack coordinate with one of the modules above. Existing calls to `DocViewerActivity.startWithFile`, `start`, and `DocViewerFragment.newInstance` still work.
+2. Add `RTF` to exhaustive `when` expressions over `DocType`. Supply the original file name for extensionless cache entries so the viewer can distinguish DOC and PPT from DOCX and PPTX.
+3. The library no longer includes `PermissionHelper` or declares broad storage, media, or network permissions. Provide an accessible file or a granted URI. Declare permissions needed by unrelated app features in your own manifest.
+
+## Local build
+
+The project uses Gradle 9.3.1, AGP 9.1.0, and built-in Kotlin. Install JDK 17 or later and Android SDK 36, then run these commands from the repository root.
+
+```sh
+./gradlew :app:assembleDebug testDebugUnitTest lintDebug
+./gradlew :docviewer:publishToMavenLocal :docviewer-compose:publishToMavenLocal
 ```
 
-### Configuration Options
+For local testing, add `mavenLocal()` to the consuming project's repositories and use the 1.0.0 coordinates above. Within this repository choose `implementation(project(":docviewer"))` or `implementation(project(":docviewer-compose"))`. Run the sample app to switch between both entry points. With a test device connected, run `./gradlew :app:connectedDebugAndroidTest`.
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `title` | Title bar text | Auto-generated based on document type |
-| `statusBarColor` | Status bar background color | `#FF6200EE` |
-| `toolbarColor` | Toolbar background color | `#FF6200EE` |
-| `titleTextColor` | Title text color | `Color.WHITE` |
-| `iconTintColor` | Icon tint color | `Color.WHITE` |
-| `showBackButton` | Show back button | `true` |
-| `showMoreMenu` | Show more menu | `true` |
-| `enableThirdPartyOpen` | Enable third-party app opening | `true` |
-| `enableDownload` | Enable download function | `true` |
-| `downloadToPublicDir` | Download location | `true` (Download folder) |
+The [frontend](frontend) adapts the renderers from [fl_doc_viewer](https://github.com/seapeak233/fl_doc_viewer/tree/a431aa3/frontend). Android WebView loads the [bundled assets](docviewer/src/main/assets/docviewer) and the current document through a restricted local origin. External navigation, network loads, and direct WebView access to file and content URIs are disabled. No HTTP server, Flutter adapter, JavaScript interface, or runtime script injection is required.
 
-## 📋 Usage Examples
+Android builds use the checked-in bundles. To change the frontend, use Node.js 24, rebuild, and commit the output. The first install requires access to npm and the SheetJS distribution site.
 
-### Scenario 1: Enterprise Document Management (Disable Download and Sharing)
-
-```kotlin
-val pageConfig = DocPageConfig(
-    docConfig = DocConfig.fromFile("/path/to/confidential.pdf")!!,
-    title = "Confidential Document",
-    showMoreMenu = false,           // Hide more menu
-    enableThirdPartyOpen = false,   // Disable third-party opening
-    enableDownload = false          // Disable download
-)
-DocViewerActivity.start(context, pageConfig)
+```sh
+cd frontend
+npm ci
+npm run build
+CHROME_EXECUTABLE="/path/to/chrome-or-edge" npm test
 ```
-
-### Scenario 2: Local File Preview
-
-```kotlin
-// Preview locally downloaded file
-val localFile = "/storage/emulated/0/Download/report.xlsx"
-DocViewerActivity.startWithFile(context, localFile, "Local Report")
-```
-
-### Scenario 3: In-App Help Documentation
-
-```kotlin
-// Load Markdown help document from assets
-val docConfig = DocConfig.fromAssets("help.md", DocType.MARKDOWN)
-val pageConfig = DocPageConfig.createSimple(docConfig, "User Guide")
-DocViewerActivity.start(context, pageConfig)
-```
-
-### Scenario 4: Custom Brand Color
-
-```kotlin
-val pageConfig = DocPageConfig(
-    docConfig = docConfig,
-    title = "Brand Document",
-    statusBarColor = Color.parseColor("#FF9C27B0"),  // Brand purple
-    toolbarColor = Color.parseColor("#FF9C27B0"),
-    titleTextColor = Color.WHITE,
-    iconTintColor = Color.WHITE
-)
-DocViewerActivity.start(context, pageConfig)
-```
-
-## 📖 Supported Document Types
-
-| Document Type | Enum Value | Supported Extensions | Notes |
-|---------------|------------|---------------------|-------|
-| PDF | `DocType.PDF` | .pdf | Supports zoom and pagination |
-| Word | `DocType.WORD` | .doc, .docx | Maintains original format |
-| Excel | `DocType.EXCEL` | .xls, .xlsx | Supports multiple worksheets |
-| PowerPoint | `DocType.PPT` | .ppt, .pptx | Supports animation effects |
-| Text | `DocType.TXT` | .txt, .json, .xml, .csv, .tsv, .log, .properties, .ini, .conf, .yaml, .yml, .java, .kt, .js, .ts, .css, .html, .sql, .sh, .py, etc. | Small text preview |
-| Markdown | `DocType.MARKDOWN` | .md, .markdown | Supports syntax highlighting |
-
-## 💡 More Examples
-
-For complete usage examples, please refer to:
-- [MainActivity](https://github.com/seapeak233/AndroidDocViewer/blob/main/app/src/main/java/com/seapeak/example/MainActivity.kt) - Fragment usage example
-- [PreviewActivity](https://github.com/seapeak233/AndroidDocViewer/blob/main/app/src/main/java/com/seapeak/example/PreviewActivity.kt) - Activity usage example
-- [ActivityUsageExample](https://github.com/seapeak233/AndroidDocViewer/blob/main/docviewer/src/main/java/com/seapeak/docviewer/example/ActivityUsageExample.kt) - Complete code examples for various scenarios
-
-## Preview Screenshots
-
-| Excel | PDF |
-|-------|-----|
-| ![Excel Preview](static/excel_shot.png) | ![PDF Preview](static/pdf_shot.png) |
-
-| PowerPoint | Word |
-|------------|------|
-| ![PPT Preview](static/ppt_shot.png) | ![Word Preview](static/word_shot.png) |
-
-## Version Updates
-
-### Latest Version
-- Extended `DocType.TXT` auto-detection to support JSON, XML, CSV, logs, config files, and common code files
-- Added `DocViewerActivity` direct launch method
-- Added `DocPageConfig` page configuration options
-- Added third-party app opening function
-- Added document download to local function
-- Optimized automatic file type detection
-
-### Migration Guide
-The previous Fragment-based approach is still supported. Now you can choose the simpler Activity approach:
-
-```kotlin
-// Previous method (still supported)
-val fragment = DocViewerFragment.newInstance(docConfig)
-
-// New method
-DocViewerActivity.startWithFile(context, filePath, title)
-```
-
-## 🛠 Technical Dependencies
-
-This project is built on the following excellent open-source projects:
-
-| Component | Purpose | Version | Repository |
-|-----------|---------|---------|------------|
-| SheetJS | Excel file parsing | 0.20.3 | [GitHub](https://github.com/SheetJS/sheetjs) |
-| PDF.js | PDF file rendering | 6.0.227 | [GitHub](https://github.com/mozilla/pdf.js) |
-| pptx-preview | PowerPoint preview | 1.0.7 | [GitHub](https://github.com/501351981/pptx-preview) |
-| docxjs | Word document parsing | 0.3.7 | [GitHub](https://github.com/VolodymyrBaydalka/docxjs) |
-| markdown-it | Markdown rendering | 14.2.0 | [GitHub](https://github.com/markdown-it/markdown-it) |
 
 ## License
 
-This project is licensed under an open-source license. Please see the [LICENSE](LICENSE) file for details.
+Project code is licensed under [Apache-2.0](LICENSE). The library includes [third-party notices](docviewer/src/main/assets/docviewer/THIRD_PARTY_NOTICES.txt) for PDF.js, SheetJS, docx-preview, rtf.js, markdown-it, and other components. The project uses the [pptx-preview npm package](https://www.npmjs.com/package/pptx-preview/v/1.0.7). Preserve the notices and check the [upstream licensing terms](https://github.com/501351981/pptx-preview/blob/main/LICENSE) when redistributing.

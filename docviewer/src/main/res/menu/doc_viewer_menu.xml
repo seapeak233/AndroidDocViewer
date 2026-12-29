@@ -5,13 +5,13 @@
     <item
         android:id="@+id/action_open_with"
         android:icon="@drawable/ic_open_in_new"
-        android:title="第三方打开"
+        android:title="@string/docviewer_open"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/action_download"
         android:icon="@drawable/ic_download"
-        android:title="下载到本地"
+        android:title="@string/docviewer_download"
         app:showAsAction="never" />
 
 </menu>

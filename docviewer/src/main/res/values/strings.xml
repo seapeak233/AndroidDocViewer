@@ -1,0 +1,11 @@
+<resources>
+    <string name="docviewer_open">Open with…</string>
+    <string name="docviewer_download">Save a copy</string>
+    <string name="docviewer_unsupported">Unsupported file format</string>
+    <string name="docviewer_failed">Could not open or save the file. Check access and free space.</string>
+    <string name="docviewer_saved">Saved</string>
+    <string name="docviewer_saved_path">Saved to %1$s</string>
+    <string name="docviewer_downloaded">Saved to Downloads</string>
+    <string name="docviewer_text">Text</string>
+    <string name="docviewer_preview">%1$s preview</string>
+</resources>

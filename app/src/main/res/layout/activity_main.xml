@@ -1,54 +1,46 @@
-<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center"
-    tools:context=".MainActivity">
+    android:orientation="vertical">
 
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_excel"
-        android:layout_width="wrap_content"
+    <TextView
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="excel"/>
-
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_word"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="word"/>
-
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_pdf"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="pdf"/>
-
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_ppt"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="ppt"/>
-
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_txt"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="txt"/>
-
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_markdown"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="markdown"/>
-
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/btn_select_file"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
         android:layout_marginTop="20dp"
-        android:text="选择文件"
-        android:background="@android:color/holo_blue_light"
-        android:textColor="@android:color/white"/>
+        android:text="@string/app_name"
+        android:textAppearance="?attr/textAppearanceHeadlineMedium" />
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/use_compose"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:minHeight="56dp"
+        android:text="@string/use_compose" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_select_file"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:minHeight="56dp"
+        android:text="@string/open_file" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginVertical="12dp"
+        android:text="@string/samples"
+        android:textColor="?attr/colorPrimary"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    <ListView
+        android:id="@+id/samples"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingHorizontal="4dp" />
 </LinearLayout>

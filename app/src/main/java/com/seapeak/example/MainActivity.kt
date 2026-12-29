@@ -1,126 +1,70 @@
 package com.seapeak.example
 
-import androidx.appcompat.app.AppCompatActivity
+import android.content.Intent
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.View
-import androidx.activity.result.contract.ActivityResultContracts
-import android.net.Uri
+import android.widget.ArrayAdapter
+import android.widget.CompoundButton
+import android.widget.ListView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.seapeak.docviewer.DocViewerActivity
 import com.seapeak.docviewer.config.DocConfig
-import com.seapeak.docviewer.config.DocPageConfig
 import com.seapeak.docviewer.config.DocType
-import java.io.File
-import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
+    private val samples = listOf(
+        "sample.pdf", "sample2.docx", "sample.xlsx", "sample4.pptx", "sample.md",
+        "sample.rtf", "sample.txt", "sample.doc", "sample3.xls", "sample.ppt", "symbols.pdf",
+        "protected.pdf", "protected.docx", "protected.xlsx", "protected.pptx"
+    )
 
-    private val filePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let { selectedUri ->
-            try {
-                val fileName = getFileNameFromUri(selectedUri) ?: "temp_file"
-                val docType = getDocTypeFromFileName(fileName)
-
-                if (docType != null) {
-                    // 将content URI的内容复制到缓存文件，避免权限问题
-                    val tempFile = copyUriToTempFile(selectedUri, fileName)
-                    if (tempFile != null) {
-                        val docConfig = DocConfig("file://${tempFile.absolutePath}", docType)
-                        DocViewerActivity.start(this, DocPageConfig.createDefault(docConfig, fileName))
-                    } else {
-                        Toast.makeText(this, "文件读取失败", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    Toast.makeText(this, "不支持的文件类型", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(this, "打开文件失败：${e.message}", Toast.LENGTH_SHORT).show()
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val config = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) DocConfig.fromUri(uri, it.getString(0)) else null }
+                }.getOrNull()
             }
+            if (config == null) Toast.makeText(this@MainActivity, R.string.unsupported, Toast.LENGTH_SHORT).show()
+            else preview(config)
         }
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-
-        findViewById<View>(R.id.btn_excel).setOnClickListener {
-            val docConfig = DocConfig("file:///android_asset/sample3.xls", DocType.EXCEL)
-            DocViewerActivity.start(this, DocPageConfig.createSimple(docConfig, "Excel文档"))
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { view, insets ->
+            val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+            insets
         }
-
-        findViewById<View>(R.id.btn_word).setOnClickListener {
-            val docConfig = DocConfig("file:///android_asset/sample2.docx", DocType.WORD)
-            DocViewerActivity.start(this, DocPageConfig.createSimple(docConfig,"Word文档"))
-        }
-
-        findViewById<View>(R.id.btn_ppt).setOnClickListener {
-            val docConfig = DocConfig("file:///android_asset/sample4.pptx", DocType.PPT)
-            DocViewerActivity.start(this, DocPageConfig.createSimple(docConfig,"PPT文档"))
-        }
-
-        findViewById<View>(R.id.btn_pdf).setOnClickListener {
-            val docConfig = DocConfig("file:///android_asset/sample.pdf", DocType.PDF)
-            DocViewerActivity.start(this, DocPageConfig.createSimple(docConfig,"PDF文档"))
-        }
-
-        findViewById<View>(R.id.btn_txt).setOnClickListener {
-            val docConfig = DocConfig("file:///android_asset/sample.txt", DocType.TXT)
-            DocViewerActivity.start(this, DocPageConfig.createSimple(docConfig, "文本文档"))
-        }
-
-        findViewById<View>(R.id.btn_markdown).setOnClickListener {
-            val docConfig = DocConfig("file:///android_asset/sample.md", DocType.MARKDOWN)
-            DocViewerActivity.start(this, DocPageConfig.createSimple(docConfig, "Markdown文档"))
-        }
-
-        // 添加系统文件选择按钮
-        findViewById<View>(R.id.btn_select_file).setOnClickListener {
-            filePickerLauncher.launch("*/*")
+        findViewById<View>(R.id.btn_select_file).setOnClickListener { picker.launch(arrayOf("*/*")) }
+        findViewById<ListView>(R.id.samples).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, samples)
+            setOnItemClickListener { _, _, index, _ ->
+                val file = samples[index]
+                val type = requireNotNull(DocType.fromExtension(file.substringAfterLast('.')))
+                preview(DocConfig.fromAssets(file, type))
+            }
         }
     }
 
-    private fun getDocTypeFromFileName(fileName: String): DocType? {
-        return DocType.fromExtension(File(fileName).extension)
-    }
-
-    private fun copyUriToTempFile(uri: Uri, fileName: String): File? {
-        return try {
-            val inputStream = contentResolver.openInputStream(uri) ?: return null
-            val tempFile = File(cacheDir, fileName)
-
-            FileOutputStream(tempFile).use { outputStream ->
-                inputStream.use { input ->
-                    input.copyTo(outputStream)
-                }
-            }
-            tempFile
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
+    private fun preview(config: DocConfig) {
+        if (findViewById<CompoundButton>(R.id.use_compose).isChecked) {
+            startActivity(Intent(this, ComposePreviewActivity::class.java).putExtra("document", config))
+        } else {
+            DocViewerActivity.start(this, config, config.fileName)
         }
-    }
-
-    private fun getFileNameFromUri(uri: Uri): String? {
-        var fileName: String? = null
-        if (uri.scheme == "content") {
-            val cursor = contentResolver.query(uri, null, null, null, null)
-            cursor?.use {
-                if (it.moveToFirst()) {
-                    val displayNameIndex = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                    if (displayNameIndex != -1) {
-                        fileName = it.getString(displayNameIndex)
-                    }
-                }
-            }
-        }
-        if (fileName == null) {
-            fileName = uri.path?.let { path ->
-                val cut = path.lastIndexOf('/')
-                if (cut != -1) path.substring(cut + 1) else path
-            }
-        }
-        return fileName
     }
 }

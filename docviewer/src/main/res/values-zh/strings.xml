@@ -1,0 +1,11 @@
+<resources>
+    <string name="docviewer_open">用其他应用打开</string>
+    <string name="docviewer_download">保存副本</string>
+    <string name="docviewer_unsupported">不支持的文件格式</string>
+    <string name="docviewer_failed">文件操作失败，请检查访问权限或可用空间</string>
+    <string name="docviewer_saved">已保存</string>
+    <string name="docviewer_saved_path">已保存到 %1$s</string>
+    <string name="docviewer_downloaded">已保存到下载目录</string>
+    <string name="docviewer_text">文本</string>
+    <string name="docviewer_preview">%1$s 预览</string>
+</resources>

@@ -1,6 +1,7 @@
 package com.seapeak.docviewer.config
 
 import android.graphics.Color
+import androidx.core.graphics.toColorInt
 import androidx.annotation.ColorInt
 import java.io.Serializable
 
@@ -11,17 +12,17 @@ import java.io.Serializable
 data class DocPageConfig(
     val docConfig: DocConfig,
     val title: String? = null,
-    @ColorInt val statusBarColor: Int = Color.parseColor("#FF6200EE"),
-    @ColorInt val toolbarColor: Int = Color.parseColor("#FF6200EE"),
-    @ColorInt val titleTextColor: Int = Color.WHITE,
-    @ColorInt val iconTintColor: Int = Color.WHITE,
+    @param:ColorInt val statusBarColor: Int = "#FF6200EE".toColorInt(),
+    @param:ColorInt val toolbarColor: Int = "#FF6200EE".toColorInt(),
+    @param:ColorInt val titleTextColor: Int = Color.WHITE,
+    @param:ColorInt val iconTintColor: Int = Color.WHITE,
     val showBackButton: Boolean = true,
     val showMoreMenu: Boolean = true,
     val enableThirdPartyOpen: Boolean = true,
     val enableDownload: Boolean = true,
     val downloadToPublicDir: Boolean = true // true: Download文件夹, false: 应用私有目录
 ) : Serializable {
-    
+
     companion object {
         /**
          * 创建默认配置
@@ -32,7 +33,7 @@ data class DocPageConfig(
                 title = title
             )
         }
-        
+
         /**
          * 创建深色主题配置
          */
@@ -40,13 +41,13 @@ data class DocPageConfig(
             return DocPageConfig(
                 docConfig = docConfig,
                 title = title,
-                statusBarColor = Color.parseColor("#FF121212"),
-                toolbarColor = Color.parseColor("#FF1F1F1F"),
+                statusBarColor = "#FF121212".toColorInt(),
+                toolbarColor = "#FF1F1F1F".toColorInt(),
                 titleTextColor = Color.WHITE,
                 iconTintColor = Color.WHITE
             )
         }
-        
+
         /**
          * 创建浅色主题配置
          */
@@ -54,13 +55,13 @@ data class DocPageConfig(
             return DocPageConfig(
                 docConfig = docConfig,
                 title = title,
-                statusBarColor = Color.parseColor("#FFFFFFFF"),
-                toolbarColor = Color.parseColor("#FFFFFFFF"),
-                titleTextColor = Color.parseColor("#FF212121"),
-                iconTintColor = Color.parseColor("#FF757575")
+                statusBarColor = "#FFFFFFFF".toColorInt(),
+                toolbarColor = "#FFFFFFFF".toColorInt(),
+                titleTextColor = "#FF212121".toColorInt(),
+                iconTintColor = "#FF757575".toColorInt()
             )
         }
-        
+
         /**
          * 创建简洁配置（无更多菜单）
          */

@@ -1,0 +1,33 @@
+{
+  "name": "android-doc-viewer-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@file-viewer/doc": "3.4.3",
+    "@file-viewer/ppt": "1.0.2",
+    "browserify-aes": "1.2.0",
+    "buffer": "6.0.3",
+    "create-hash": "1.2.0",
+    "docx-preview": "0.4.1",
+    "events": "3.3.0",
+    "jszip": "3.10.2",
+    "markdown-it": "15.2.1",
+    "officecrypto-tool": "0.0.19",
+    "pdfjs-dist": "5.7.284",
+    "pptx-preview": "1.0.7",
+    "process": "0.11.10",
+    "rtf.js": "3.0.9",
+    "stream-browserify": "3.0.0",
+    "timers-browserify": "2.0.12",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "core-js": "3.49.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}
